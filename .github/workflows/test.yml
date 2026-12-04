@@ -1,0 +1,60 @@
+name: Test actions
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  actionlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint workflows
+        uses: docker://rhysd/actionlint:latest
+        with:
+          args: -color
+
+  release-cleanup:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      # The actions under test go in a subfolder; the workspace root becomes
+      # the sandbox repository the actions operate on.
+      - uses: actions/checkout@v4
+        with:
+          path: actions
+
+      - name: Build sandbox with merged branches
+        shell: pwsh
+        run: |
+          git clone -q --depth 1 https://github.com/darkpatternsdigital/scalable-git-branching-tools.git (Join-Path $env:RUNNER_TEMP 'test-tools')
+          ./actions/tests/release-cleanup/New-Sandbox.ps1 `
+            -Path $env:GITHUB_WORKSPACE `
+            -RemotePath (Join-Path $env:RUNNER_TEMP 'remote.git') `
+            -ToolsPath (Join-Path $env:RUNNER_TEMP 'test-tools')
+
+      - name: Clean up feature/a (remote branch already deleted)
+        uses: ./actions/release-cleanup
+        with:
+          source: feature/a
+          target: main
+
+      - name: Clean up feature/b (has a dependant)
+        uses: ./actions/release-cleanup
+        with:
+          source: feature/b
+          target: main
+
+      - name: Assert results
+        shell: pwsh
+        run: |
+          ./actions/tests/release-cleanup/Assert-Cleanup.ps1 `
+            -Path $env:GITHUB_WORKSPACE `
+            -ToolsPath (Join-Path $env:RUNNER_TEMP 'test-tools')

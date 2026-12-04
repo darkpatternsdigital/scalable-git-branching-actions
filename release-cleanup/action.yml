@@ -1,0 +1,83 @@
+name: Scalable git branching - release cleanup
+description: >-
+  After a pull request merges, runs `git release <source> <target> -cleanupOnly`
+  from the scalable git branching tools. Expects the repository to be checked
+  out with full history (`fetch-depth: 0`) and push access.
+author: Dark Patterns Digital
+branding:
+  icon: git-merge
+  color: purple
+
+inputs:
+  source:
+    description: Branch that was merged. Defaults to the pull request's head branch.
+    default: ${{ github.event.pull_request.head.ref }}
+  target:
+    description: Branch that received the merge. Defaults to the pull request's base branch.
+    default: ${{ github.event.pull_request.base.ref }}
+  preserve:
+    description: Comma-separated branches to keep even if they would be cleaned up.
+    default: ''
+  comment:
+    description: Overrides the commit message on the dependency-tracking branch.
+    default: ''
+  force:
+    description: >-
+      'true' to skip the check that the target contains every branch being
+      removed. Squash and rebase merges fail that check.
+    default: 'false'
+  dry-run:
+    description: "'true' to report the changes without pushing."
+    default: 'false'
+  tools-repository:
+    description: Repository to fetch the scalable git branching tools from.
+    default: darkpatternsdigital/scalable-git-branching-tools
+  tools-ref:
+    description: Branch, tag or commit SHA of the tools.
+    default: main
+  git-user-name:
+    description: Committer name for the dependency-tracking commit.
+    default: github-actions[bot]
+  git-user-email:
+    description: Committer email for the dependency-tracking commit.
+    default: 41898282+github-actions[bot]@users.noreply.github.com
+
+runs:
+  using: composite
+  steps:
+    - name: Fetch scalable git branching tools
+      shell: pwsh
+      env:
+        TOOLS_URL: ${{ github.server_url }}/${{ inputs.tools-repository }}.git
+        TOOLS_REF: ${{ inputs.tools-ref }}
+        TOOLS_PATH: ${{ runner.temp }}/scalable-git-branching-tools
+      run: |
+        # init + fetch (not clone --branch) so TOOLS_REF may also be a commit SHA
+        git init -q $env:TOOLS_PATH
+        git -C $env:TOOLS_PATH fetch -q --depth 1 $env:TOOLS_URL $env:TOOLS_REF
+        if ($LASTEXITCODE -ne 0) { throw "Unable to fetch $env:TOOLS_REF from $env:TOOLS_URL" }
+        git -C $env:TOOLS_PATH checkout -q --detach FETCH_HEAD
+
+    - name: git release -cleanupOnly
+      shell: pwsh
+      env:
+        TOOLS_PATH: ${{ runner.temp }}/scalable-git-branching-tools
+        SOURCE: ${{ inputs.source }}
+        TARGET: ${{ inputs.target }}
+        PRESERVE: ${{ inputs.preserve }}
+        COMMENT: ${{ inputs.comment }}
+        FORCE: ${{ inputs.force }}
+        DRY_RUN: ${{ inputs.dry-run }}
+        GIT_AUTHOR_NAME: ${{ inputs.git-user-name }}
+        GIT_AUTHOR_EMAIL: ${{ inputs.git-user-email }}
+        GIT_COMMITTER_NAME: ${{ inputs.git-user-name }}
+        GIT_COMMITTER_EMAIL: ${{ inputs.git-user-email }}
+      run: |
+        & "$env:TOOLS_PATH/git-release.ps1" `
+          -source $env:SOURCE `
+          -target $env:TARGET `
+          -cleanupOnly `
+          -preserve @($env:PRESERVE -split '[,\s]+' | Where-Object { $_ }) `
+          -comment $env:COMMENT `
+          -force:($env:FORCE -eq 'true') `
+          -dryRun:($env:DRY_RUN -eq 'true')
