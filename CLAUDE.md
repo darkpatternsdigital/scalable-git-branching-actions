@@ -13,6 +13,22 @@ Consumers reference them as `DarkPatternsDigital/scalable-git-branching-actions/
 - `verify-tracked/`: planned. On PR open, fail unless the head branch is registered in the
   `$dependencies` graph (likely `git-show-deps.ps1 -target <head>`, which returns nothing for an
   untracked branch).
+- `release-integrations/`: planned. Runs after `release-cleanup` in the same job. Kept separate
+  because it pushes to feature branches and needs naming policy (branch types are a naming
+  convention from the consumer's `BRANCHING.md`; the tools do not know them).
+  - Inputs: `integration-pattern` (no default; fail if empty) and `service-lines-pattern`
+    (default `${{ github.event.repository.default_branch }}`). Both are comma-separated
+    PowerShell `-like` wildcards, e.g. `integrate/*` and `main,release/*`. A branch matching both
+    counts as a service line.
+  - For each integration branch with exactly one dependency: if the dependency is a service line,
+    never push to it. Run `git-release.ps1 <integration> <dependency> -cleanupOnly` if the dependency
+    already contains the integration branch, otherwise skip with a warning. Otherwise run
+    `git-release.ps1 <integration> <dependency>` (fast-forwards the dependency, deletes the
+    integration branch, re-points its dependants).
+  - Loop until no change, since releases can cascade. Read the graph from the `$dependencies` tree
+    (`git ls-tree`), since no tool command lists it.
+  - Likely also takes the `preserve`, `dry-run`, `tools-*` and `git-user-*` inputs of
+    `release-cleanup`.
 
 ## Design conventions
 

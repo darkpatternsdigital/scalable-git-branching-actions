@@ -8,6 +8,7 @@ Reusable GitHub Actions for repositories that use the
 |---|---|---|
 | [`release-cleanup`](#release-cleanup) | Available | After a PR merges, runs `git release <head> <base> -cleanupOnly` |
 | `verify-tracked` | Planned | On PR open/update, fails if the head branch is not in the dependency graph |
+| `release-integrations` | Planned | After `release-cleanup`, releases integration branches left with a single dependency into that dependency |
 
 All actions run on Linux, Windows and macOS GitHub-hosted runners (they need
 PowerShell 7+ and Git 2.41+, which those runners include).
