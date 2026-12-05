@@ -34,7 +34,7 @@ inputs:
     default: darkpatternsdigital/scalable-git-branching-tools
   tools-ref:
     description: Branch, tag or commit SHA of the tools.
-    default: main
+    default: v0
   git-user-name:
     description: Committer name for the dependency-tracking commit.
     default: github-actions[bot]

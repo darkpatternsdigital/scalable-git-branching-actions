@@ -64,7 +64,9 @@ Keep actions minimal. Each `action.yml` is `using: composite` with `shell: pwsh`
 - Pushes are `--atomic`; concurrent runs race on `$dependencies` (the README's example uses a
   `concurrency` group).
 - `git-tool-config.ps1 -defaultServiceLine X` fails unless `origin/X` exists.
-- Upstream has no release tags; `tools-ref` defaults to `main`.
+- Upstream releases are `vX.Y.Z` tags on its `line/v0`, with floating `vX.Y` and `vX` tags.
+  `tools-ref` defaults to `v0`. CI clones the tools at `v0` as well, so the sandbox and the action
+  run the same tools. Upstream's `main` is frozen; don't reference it.
 
 ## Releasing
 
@@ -95,7 +97,7 @@ To build and inspect a sandbox locally (PowerShell 7+, Git 2.41+; needs network)
 
 ```powershell
 $t = Join-Path ([IO.Path]::GetTempPath()) "sgba-$(Get-Random)"
-git clone -q --depth 1 https://github.com/darkpatternsdigital/scalable-git-branching-tools.git "$t/tools"
+git clone -q --depth 1 --branch v0 https://github.com/darkpatternsdigital/scalable-git-branching-tools.git "$t/tools"
 ./tests/release-cleanup/New-Sandbox.ps1 -Path "$t/ws" -RemotePath "$t/remote.git" -ToolsPath "$t/tools"
 # then run each action step's script from "$t/ws" with its env vars set, or push a branch and let CI run it
 ./tests/release-cleanup/Assert-Cleanup.ps1 -Path "$t/ws" -ToolsPath "$t/tools"

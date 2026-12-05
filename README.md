@@ -70,8 +70,9 @@ jobs:
   is read from the checked-out repository's git config. Set it with
   `git config` in an earlier step if the defaults (first remote,
   `$dependencies`) do not fit.
-- **Pin the tools.** `tools-ref` defaults to the tools' `main` branch; pin a
-  commit SHA for reproducible runs.
+- **Pin the tools.** `tools-ref` defaults to the tools' floating `v0` release
+  tag, which moves with each 0.x release; pin a full release tag (`v0.1.0`) or
+  a commit SHA for reproducible runs.
 
 ### Inputs
 
@@ -84,7 +85,7 @@ jobs:
 | `force` | `false` | Skip the "target contains it" checks |
 | `dry-run` | `false` | Report changes without pushing |
 | `tools-repository` | `darkpatternsdigital/scalable-git-branching-tools` | Where to fetch the tools from |
-| `tools-ref` | `main` | Branch, tag or SHA of the tools |
+| `tools-ref` | `v0` | Branch, tag or SHA of the tools |
 | `git-user-name` / `git-user-email` | `github-actions[bot]` | Committer of the `$dependencies` update |
 
 ## Development
