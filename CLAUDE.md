@@ -66,6 +66,13 @@ Keep actions minimal. Each `action.yml` is `using: composite` with `shell: pwsh`
 - `git-tool-config.ps1 -defaultServiceLine X` fails unless `origin/X` exists.
 - Upstream has no release tags; `tools-ref` defaults to `main`.
 
+## Releasing
+
+Branching follows `BRANCHING.md` (the service line is `line/v0`, not `main`). To release, push an
+annotated `vX.Y.Z` tag on the line. `.github/workflows/update-version-tags.yml` then points the
+floating `vX.Y` and `vX` tags (which consumers pin) at the highest release in each group. Don't move
+them by hand; to resync, run that workflow manually with the release tag.
+
 ## Testing
 
 `tests/release-cleanup/New-Sandbox.ps1` builds a repo against a local bare remote with merged

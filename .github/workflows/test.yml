@@ -2,7 +2,7 @@ name: Test actions
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: ['line/*']
   workflow_dispatch:
 
 permissions:

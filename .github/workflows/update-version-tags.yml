@@ -1,0 +1,59 @@
+name: Update version tags
+# When a release tag vX.Y.Z is pushed, point the floating vX.Y and vX tags at
+# the highest release in their group. A patch to an older minor (v0.0.3 after
+# v0.1.0) moves v0.0 but leaves v0 on v0.1.0.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (vX.Y.Z) whose floating tags to resync
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-version-tags
+  cancel-in-progress: false
+
+jobs:
+  update-tags:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Move floating tags
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::'$TAG' is not a release tag (vX.Y.Z)"
+            exit 1
+          fi
+          major="${BASH_REMATCH[1]}"
+          minor="${BASH_REMATCH[2]}"
+
+          releases="$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V)"
+          to_push=()
+          for floating in "v$major.$minor" "v$major"; do
+            newest="$(grep -E "^${floating//./\\.}\." <<< "$releases" | tail -n 1)"
+            commit="$(git rev-parse "$newest^{commit}")"
+            current="$(git rev-parse -q --verify "refs/tags/$floating^{commit}" || true)"
+            if [[ "$current" == "$commit" ]]; then
+              echo "$floating already at $newest"
+            else
+              echo "$floating -> $newest ($commit)"
+              git tag -f "$floating" "$commit" > /dev/null
+              to_push+=("refs/tags/$floating")
+            fi
+          done
+
+          if (( ${#to_push[@]} )); then
+            git push --force origin "${to_push[@]}"
+          fi
