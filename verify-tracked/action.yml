@@ -1,0 +1,60 @@
+name: Scalable git branching - verify tracked
+description: >-
+  Fails unless a branch (by default the pull request's head branch) is
+  registered in the scalable git branching tools' dependency graph. Expects the
+  repository to be checked out.
+author: Dark Patterns Digital
+branding:
+  icon: git-branch
+  color: purple
+
+inputs:
+  branch:
+    description: Branch that must be tracked. Defaults to the pull request's head branch.
+    default: ${{ github.event.pull_request.head.ref }}
+  tools-repository:
+    description: Repository to fetch the scalable git branching tools from.
+    default: darkpatternsdigital/scalable-git-branching-tools
+  tools-ref:
+    description: Branch, tag or commit SHA of the tools.
+    default: main
+
+outputs:
+  dependencies:
+    description: Comma-separated direct dependencies of the branch.
+    value: ${{ steps.verify.outputs.dependencies }}
+
+runs:
+  using: composite
+  steps:
+    - name: Fetch scalable git branching tools
+      shell: pwsh
+      env:
+        TOOLS_URL: ${{ github.server_url }}/${{ inputs.tools-repository }}.git
+        TOOLS_REF: ${{ inputs.tools-ref }}
+        TOOLS_PATH: ${{ runner.temp }}/scalable-git-branching-tools
+      run: |
+        # init + fetch (not clone --branch) so TOOLS_REF may also be a commit SHA
+        git init -q $env:TOOLS_PATH
+        git -C $env:TOOLS_PATH fetch -q --depth 1 $env:TOOLS_URL $env:TOOLS_REF
+        if ($LASTEXITCODE -ne 0) { throw "Unable to fetch $env:TOOLS_REF from $env:TOOLS_URL" }
+        git -C $env:TOOLS_PATH checkout -q --detach FETCH_HEAD
+
+    - name: git show-deps
+      id: verify
+      shell: pwsh
+      env:
+        TOOLS_PATH: ${{ runner.temp }}/scalable-git-branching-tools
+        BRANCH: ${{ inputs.branch }}
+      run: |
+        if (-not $env:BRANCH) { throw "'branch' is required outside a pull_request event." }
+        # show-deps leaves unreliable exit codes (e.g. 128 when $dependencies
+        # does not exist yet), so decide from its output only.
+        $deps = @(& "$env:TOOLS_PATH/git-show-deps.ps1" -target $env:BRANCH -quiet | Where-Object { $_ })
+        "dependencies=$($deps -join ',')" >> $env:GITHUB_OUTPUT
+        if ($deps.Count -eq 0) {
+          Write-Host "::error title=Branch not tracked::'$env:BRANCH' has no dependencies in the dependency graph. Register it, for example with: git add-deps <dependency> -target $env:BRANCH"
+          exit 1
+        }
+        Write-Host "'$env:BRANCH' depends on: $($deps -join ', ')"
+        exit 0

@@ -1,13 +1,13 @@
 #!/usr/bin/env pwsh
 <#
 .SYNOPSIS
-Builds a sandbox repository (a clone of a local bare remote) in which pull
-requests have "already merged", for exercising the release-cleanup action.
+Builds a sandbox repository (pushing to a local bare remote) for exercising
+the actions in this repository.
 
-Graph before cleanup:
     feature/a -> main      (merged; remote branch already deleted, as GitHub's auto-delete would)
     feature/b -> main      (merged; remote branch still present)
-    feature/c -> feature/b (not merged; must end up depending on main)
+    feature/c -> feature/b (not merged; after cleaning up feature/b it must depend on main)
+    feature/untracked      (pushed with plain git; not in the dependency graph)
 #>
 Param(
     [Parameter(Mandatory)][string] $Path,
@@ -60,6 +60,9 @@ try {
 
     Invoke-Tool new feature/c -dependencyBranches feature/b
     Add-Commit 'c.txt'
+
+    Invoke-Git checkout -q -b feature/untracked main
+    Add-Commit 'untracked.txt'
 
     # Simulate pull requests merging with merge commits.
     Invoke-Git checkout -q main

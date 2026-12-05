@@ -7,7 +7,7 @@ Reusable GitHub Actions for repositories that use the
 | Action | Status | What it does |
 |---|---|---|
 | [`release-cleanup`](#release-cleanup) | Available | After a PR merges, runs `git release <head> <base> -cleanupOnly` |
-| `verify-tracked` | Planned | On PR open/update, fails if the head branch is not in the dependency graph |
+| [`verify-tracked`](#verify-tracked) | Available | On PR open/update, fails if the head branch is not in the dependency graph |
 | `release-integrations` | Planned | After `release-cleanup`, releases integration branches left with a single dependency into that dependency |
 
 All actions run on Linux, Windows and macOS GitHub-hosted runners (they need
@@ -86,6 +86,45 @@ jobs:
 | `tools-repository` | `darkpatternsdigital/scalable-git-branching-tools` | Where to fetch the tools from |
 | `tools-ref` | `main` | Branch, tag or SHA of the tools |
 | `git-user-name` / `git-user-email` | `github-actions[bot]` | Committer of the `$dependencies` update |
+
+## `verify-tracked`
+
+Fails unless the PR's head branch has at least one dependency recorded in the
+`$dependencies` graph, so that `release-cleanup` and the tools' currency checks
+know where it belongs. Make it a required status check to block merging
+untracked branches.
+
+```yaml
+name: Verify branch is tracked
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  verify-tracked:
+    # Branches from forks cannot be registered in this repository's graph.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: DarkPatternsDigital/scalable-git-branching-actions/verify-tracked@v0
+```
+
+When it fails, register the branch (for example `git add-deps <dependency>
+-target <branch>`) and re-run the check; registering does not push to the PR
+branch, so it does not re-trigger the workflow.
+
+### Inputs and outputs
+
+| Input | Default | Description |
+|---|---|---|
+| `branch` | PR head branch | Branch that must be tracked |
+| `tools-repository` | `darkpatternsdigital/scalable-git-branching-tools` | Where to fetch the tools from |
+| `tools-ref` | `main` | Branch, tag or SHA of the tools |
+
+Output `dependencies` is the branch's direct dependencies, comma-separated.
 
 ## Development
 

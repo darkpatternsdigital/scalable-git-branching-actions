@@ -10,9 +10,8 @@ Reusable GitHub composite actions wrapping the
 Consumers reference them as `DarkPatternsDigital/scalable-git-branching-actions/<action-dir>@<ref>`.
 
 - `release-cleanup/`: after a PR merges, `git-release.ps1 <head> <base> -cleanupOnly`.
-- `verify-tracked/`: planned. On PR open, fail unless the head branch is registered in the
-  `$dependencies` graph (likely `git-show-deps.ps1 -target <head>`, which returns nothing for an
-  untracked branch).
+- `verify-tracked/`: on PR open/update, `git-show-deps.ps1 -target <head>`; fails if it returns no
+  dependencies. Needs only a default (shallow) checkout, since the tools fetch the remote themselves.
 - `release-integrations/`: planned. Runs after `release-cleanup` in the same job. Kept separate
   because it pushes to feature branches and needs naming policy (branch types are a naming
   convention from the consumer's `BRANCHING.md`; the tools do not know them).
@@ -63,6 +62,10 @@ Keep actions minimal. Each `action.yml` is `using: composite` with `shell: pwsh`
   dependencies, or `-preserve`d, and re-points their dependants at the target.
 - Pushes are `--atomic`; concurrent runs race on `$dependencies` (the README's example uses a
   `concurrency` group).
+- **Exit codes:** on success the tools leave `$LASTEXITCODE` from whatever git call ran last. For
+  example, `git-show-deps.ps1` leaves 128 when `$dependencies` doesn't exist yet. Real failures
+  `exit 1`, but read-only scripts should be judged by their output, and steps should end with an
+  explicit `exit`, because GitHub's `pwsh` wrapper exits with `$LASTEXITCODE`.
 - `git-tool-config.ps1 -defaultServiceLine X` fails unless `origin/X` exists.
 - Upstream has no release tags; `tools-ref` defaults to `main`.
 
@@ -75,18 +78,20 @@ them by hand; to resync, run that workflow manually with the release tag.
 
 ## Testing
 
-`tests/release-cleanup/New-Sandbox.ps1` builds a repo against a local bare remote with merged
-branches; `Assert-Cleanup.ps1` checks the result. CI (`.github/workflows/test.yml`, on
+`tests/New-Sandbox.ps1` builds a repo against a local bare remote, shared by all action tests: merged
+branches, a dependant, and an untracked branch (see its header). Per-action assertions live in
+`tests/<action>/` or inline in the workflow. CI (`.github/workflows/test.yml`, one job per action on
 ubuntu/windows/macos) checks this repo out to `actions/`, builds the sandbox at the workspace root
-(`git init` in place, so the untracked `actions/` folder is ignored), runs `uses:
-./actions/release-cleanup`, then asserts. An `actionlint` job lints the workflows.
+(`git init` in place, so the untracked `actions/` folder is ignored), runs `uses: ./actions/<action>`,
+then asserts. Expected failures use `continue-on-error: true` and assert `steps.<id>.outcome ==
+'failure'`. An `actionlint` job lints the workflows.
 
 To build and inspect a sandbox locally (PowerShell 7+, Git 2.41+; needs network):
 
 ```powershell
 $t = Join-Path ([IO.Path]::GetTempPath()) "sgba-$(Get-Random)"
 git clone -q --depth 1 https://github.com/darkpatternsdigital/scalable-git-branching-tools.git "$t/tools"
-./tests/release-cleanup/New-Sandbox.ps1 -Path "$t/ws" -RemotePath "$t/remote.git" -ToolsPath "$t/tools"
+./tests/New-Sandbox.ps1 -Path "$t/ws" -RemotePath "$t/remote.git" -ToolsPath "$t/tools"
 # then run each action step's script from "$t/ws" with its env vars set, or push a branch and let CI run it
 ./tests/release-cleanup/Assert-Cleanup.ps1 -Path "$t/ws" -ToolsPath "$t/tools"
 ```

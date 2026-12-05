@@ -35,7 +35,7 @@ jobs:
         shell: pwsh
         run: |
           git clone -q --depth 1 https://github.com/darkpatternsdigital/scalable-git-branching-tools.git (Join-Path $env:RUNNER_TEMP 'test-tools')
-          ./actions/tests/release-cleanup/New-Sandbox.ps1 `
+          ./actions/tests/New-Sandbox.ps1 `
             -Path $env:GITHUB_WORKSPACE `
             -RemotePath (Join-Path $env:RUNNER_TEMP 'remote.git') `
             -ToolsPath (Join-Path $env:RUNNER_TEMP 'test-tools')
@@ -58,3 +58,47 @@ jobs:
           ./actions/tests/release-cleanup/Assert-Cleanup.ps1 `
             -Path $env:GITHUB_WORKSPACE `
             -ToolsPath (Join-Path $env:RUNNER_TEMP 'test-tools')
+
+  verify-tracked:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      # Same layout as the release-cleanup job.
+      - uses: actions/checkout@v4
+        with:
+          path: actions
+
+      - name: Build sandbox
+        shell: pwsh
+        run: |
+          git clone -q --depth 1 https://github.com/darkpatternsdigital/scalable-git-branching-tools.git (Join-Path $env:RUNNER_TEMP 'test-tools')
+          ./actions/tests/New-Sandbox.ps1 `
+            -Path $env:GITHUB_WORKSPACE `
+            -RemotePath (Join-Path $env:RUNNER_TEMP 'remote.git') `
+            -ToolsPath (Join-Path $env:RUNNER_TEMP 'test-tools')
+
+      - name: Verify tracked branch
+        id: tracked
+        uses: ./actions/verify-tracked
+        with:
+          branch: feature/c
+
+      - name: Verify untracked branch (expected to fail)
+        id: untracked
+        continue-on-error: true
+        uses: ./actions/verify-tracked
+        with:
+          branch: feature/untracked
+
+      - name: Assert results
+        shell: pwsh
+        env:
+          TRACKED_DEPS: ${{ steps.tracked.outputs.dependencies }}
+          UNTRACKED_OUTCOME: ${{ steps.untracked.outcome }}
+        run: |
+          if ($env:TRACKED_DEPS -ne 'feature/b') { throw "feature/c should depend on feature/b; got '$env:TRACKED_DEPS'" }
+          if ($env:UNTRACKED_OUTCOME -ne 'failure') { throw "feature/untracked should fail; outcome was '$env:UNTRACKED_OUTCOME'" }
+          Write-Host 'verify-tracked assertions passed'
