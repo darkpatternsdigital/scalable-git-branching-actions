@@ -34,7 +34,8 @@ jobs:
       - name: Build sandbox with merged branches
         shell: pwsh
         run: |
-          git clone -q --depth 1 https://github.com/darkpatternsdigital/scalable-git-branching-tools.git (Join-Path $env:RUNNER_TEMP 'test-tools')
+          # Same ref as the action's tools-ref default, so both use the same tools.
+          git clone -q --depth 1 --branch v0 https://github.com/darkpatternsdigital/scalable-git-branching-tools.git (Join-Path $env:RUNNER_TEMP 'test-tools')
           ./actions/tests/release-cleanup/New-Sandbox.ps1 `
             -Path $env:GITHUB_WORKSPACE `
             -RemotePath (Join-Path $env:RUNNER_TEMP 'remote.git') `
