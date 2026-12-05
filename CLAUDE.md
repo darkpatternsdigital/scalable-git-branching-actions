@@ -73,6 +73,16 @@ annotated `vX.Y.Z` tag on the line. `.github/workflows/update-version-tags.yml` 
 floating `vX.Y` and `vX` tags (which consumers pin) at the highest release in each group. Don't move
 them by hand; to resync, run that workflow manually with the release tag.
 
+`.github/workflows/release-cleanup.yml` dogfoods `./release-cleanup` (the copy just merged into the
+base branch) when a PR merges. It deletes the head branch and updates `$dependencies`, so PRs must
+use merge commits; the repo only allows merge commits.
+
+## Pull requests
+
+When you open a pull request, add the `needs-owner-review` label (`gh pr create --label
+needs-owner-review`, or `gh pr edit <number> --add-label needs-owner-review`). The repo owner
+removes it after review. This label is for PRs only; it is not a triage role.
+
 ## Testing
 
 `tests/release-cleanup/New-Sandbox.ps1` builds a repo against a local bare remote with merged
