@@ -85,6 +85,23 @@ When you open a pull request, add the `needs-owner-review` label (`gh pr create 
 needs-owner-review`, or `gh pr edit <number> --add-label needs-owner-review`). The repo owner
 removes it after review. This label is for PRs only; it is not a triage role.
 
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues for darkpatternsdigital/scalable-git-branching-actions (via `gh`). See
+`docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`.
+See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` at the repo root, ADRs in `docs/adr/` (neither exists yet). See
+`docs/agents/domain.md`.
+
 ## Testing
 
 `tests/release-cleanup/New-Sandbox.ps1` builds a repo against a local bare remote with merged
